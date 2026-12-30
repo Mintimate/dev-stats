@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"net"
 	"os"
 
 	"dev-stats/cloud-functions/internal/handler"
@@ -24,8 +25,11 @@ func main() {
 	// Route all requests to our standard http handler
 	r.Any("/*any", gin.WrapF(handler.Handler))
 
-	log.Printf("Server listening on port %s", port)
-	if err := r.Run(":" + port); err != nil {
+	// Makers needs the default wildcard bind. The container's Node proxy
+	// starts this process with API_BIND_HOST=127.0.0.1.
+	addr := net.JoinHostPort(os.Getenv("API_BIND_HOST"), port)
+	log.Printf("Server listening on %s", addr)
+	if err := r.Run(addr); err != nil {
 		log.Fatalf("Server failed to start: %v", err)
 	}
 }

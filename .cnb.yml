@@ -24,3 +24,35 @@ $:
           settings:
             scanMode: full
             publish: true
+
+"docker-v*":
+  tag_push:
+    - name: 构建并发布 Docker 镜像
+      services: [docker]
+      stages:
+        - name: 构建、测试和推送
+          script: sh .cnb/scripts/docker.sh publish
+  tag_deploy.production:
+    - name: 部署 DevStats 正式版
+      lock:
+        key: dev-stats-production
+        wait: false
+      services: [docker]
+      stages:
+        - name: 核验正式版镜像与源码提交
+          script: sh .cnb/scripts/docker.sh verify
+          exports:
+            image_tag: VERIFIED_IMAGE_TAG
+        - name: 更新生产容器
+          imports:
+            - https://cnb.cool/Mintimate/secret/-/blob/main/dev-stats-isrvd.yml
+          image: docker.cnb.cool/bring/tools/isrvddeploy:latest
+          settings:
+            api_url: $ISRVD_URL
+            api_token: $ISRVD_TOKEN
+            container: dev-stats
+            service_name: app
+            registry: $CNB_DOCKER_REGISTRY
+            image: $CNB_REPO_SLUG_LOWERCASE
+            tag: $VERIFIED_IMAGE_TAG
+            image_prune: "false"

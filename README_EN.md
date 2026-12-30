@@ -132,6 +132,10 @@ The Agent feature requires additional LLM access credentials:
 
 ## Quick Start
 
+### Docker and iSrvd
+
+The image serves the UI, Go API and streaming Agent on port `8080`. Mount a persistent volume at `/app/data` to keep SQLite profiles and rankings across releases. See the [Compose template](./deploy/compose.yml) and [deployment guide in Chinese](./deploy/README.md).
+
 ### One-Click Deploy
 
 You can deploy via [Tencent EdgeOne Makers](https://pages.edgeone.ai/en) with one click.

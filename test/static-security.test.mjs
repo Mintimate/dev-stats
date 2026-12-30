@@ -24,6 +24,8 @@ test('middleware covers static assets and rejects sensitive paths before forward
     '/agents/chat/index.ts', '/cloud-functions/api.go', '/node_modules/vite/package.json',
     '/src/main.tsx', '/scripts/run-vite-dev.mjs', '/assets/index.js.map', '/server.key',
     '/u/github/.env',
+    '/server/index.ts', '/deploy/compose.yml', '/dist-runtime/server.cjs', '/Dockerfile',
+    '/data/dev-stats.sqlite', '/assets/dev-stats.sqlite-wal', '/backup.sqlite-shm', '/bin/api',
   ]) {
     for (const method of ['GET', 'HEAD', 'POST']) {
       const result = invoke(pathname, method);

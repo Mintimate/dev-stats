@@ -1,0 +1,7 @@
+environments:
+  - name: production
+    description: 将选定的 docker-vX.Y.Z 正式版部署到生产环境
+    permissions:
+      roles: [master, owner]
+    env:
+      tag_name: $CNB_BRANCH

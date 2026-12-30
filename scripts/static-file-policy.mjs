@@ -2,6 +2,7 @@
 const privateRoots = new Set([
   'agents', 'cloud-functions', 'edge-functions', 'node_modules',
   'src', 'scripts', 'skills', 'test', 'tests', 'output', 'dist',
+  'server', 'deploy', 'dist-runtime', 'data', 'bin', 'dockerfile',
 ]);
 
 export function isPrivatePath(pathname) {
@@ -22,6 +23,6 @@ export function isPrivatePath(pathname) {
     const name = segment.toLowerCase();
     if (name.startsWith('.') && !(index === 0 && name === '.well-known')) return true;
     return /^(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|edgeone\.json|tsconfig(?:\.[\w-]+)?\.json|vite\.config\.[\w]+|middleware\.[\w]+|agents\.md)$/.test(name)
-      || /\.(?:pem|key|p12|pfx|map)$/.test(name);
+      || /\.(?:pem|key|p12|pfx|map|sqlite(?:-wal|-shm)?)$/.test(name);
   });
 }

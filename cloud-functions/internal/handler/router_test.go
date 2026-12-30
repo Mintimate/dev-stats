@@ -9,6 +9,17 @@ import (
 	"time"
 )
 
+func TestHealthProbe(t *testing.T) {
+	w := httptest.NewRecorder()
+	Handler(w, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"status":"ok"}` {
+		t.Fatalf("unexpected health response: %d %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Header().Get("Cache-Control"), "no-store") {
+		t.Fatal("health probes must not be cached")
+	}
+}
+
 func TestHandlerMissingUsername(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/api", nil)

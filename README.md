@@ -132,6 +132,10 @@ Agent 功能需要额外配置大模型访问令牌：
 
 ## 快速开始
 
+### Docker 和 iSrvd 部署
+
+单个容器运行前端、Go 卡片 API 和流式 Agent，入口为 `8080`。画像和榜单保存在 `/app/data` 的 SQLite 数据库。参见 [容器部署、验证和回滚](./deploy/README.md)。
+
 ### 一键部署
 
 您可以通过 [腾讯云 EdgeOne Makers](https://pages.edgeone.ai/zh) 一键部署。

@@ -7,6 +7,13 @@ import (
 )
 
 func Handler(w http.ResponseWriter, r *http.Request) {
+	// Probe the process without contacting GitHub, CNB or the OIDC provider.
+	if r.URL.Path == "/healthz" {
+		setNoStoreHeaders(w)
+		writeJSONStatus(w, http.StatusOK, map[string]any{"status": "ok"})
+		return
+	}
+
 	if r.URL.Path == "/" && r.URL.Query().Get("username") == "" {
 		writeHomePage(w, r)
 		return

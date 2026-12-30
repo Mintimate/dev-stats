@@ -1,0 +1,23 @@
+name: dev-stats
+services:
+  app:
+    image: docker.cnb.cool/mintimate/code-nest/dev-stats:${DEV_STATS_VERSION:?Set DEV_STATS_VERSION}
+    container_name: dev-stats
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    cpus: 1.5
+    pids_limit: 128
+    env_file: [.env]
+    environment:
+      TRUST_PROXY: "1"
+    volumes:
+      - data:/app/data
+    networks: [nexus-net]
+volumes:
+  data:
+networks:
+  nexus-net:
+    external: true

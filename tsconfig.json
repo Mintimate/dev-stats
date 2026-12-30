@@ -5,9 +5,10 @@
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "strict": true,
+    "allowJs": true,
     "skipLibCheck": true,
     "noEmit": true,
     "lib": ["ES2022", "DOM"]
   },
-  "include": ["agents/**/*.ts", "src/**/*.ts", "src/**/*.tsx"]
+  "include": ["agents/**/*.ts", "src/**/*.ts", "src/**/*.tsx", "server/**/*.ts"]
 }
