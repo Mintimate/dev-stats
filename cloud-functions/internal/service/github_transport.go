@@ -10,30 +10,46 @@ import (
 	"time"
 )
 
-type githubAPITransport struct {
-	direct, api http.RoundTripper
+type githubTransport struct {
+	direct, api, avatar http.RoundTripper
 }
 
-// NewGitHubAPITransport routes only the GitHub API through an existing tunnel.
-// The socket carries raw bytes. net/http still performs TLS and verifies the
+// NewGitHubTransport keeps the API and avatar tunnels in separate connection
+// pools. Their sockets carry raw bytes. net/http performs TLS and verifies the
 // original server name, and each redirect is routed independently.
-func NewGitHubAPITransport(socket string) http.RoundTripper {
+func NewGitHubTransport(apiSocket, avatarSocket string) http.RoundTripper {
 	direct := http.DefaultTransport.(*http.Transport).Clone()
 	direct.Proxy = nil
-	api := direct.Clone()
-	dialer := &net.Dialer{Timeout: 10 * time.Second}
-	api.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return dialer.DialContext(ctx, "unix", socket)
+	tunnel := func(socket string) http.RoundTripper {
+		if socket == "" {
+			return nil
+		}
+		tr := direct.Clone()
+		dialer := &net.Dialer{Timeout: 10 * time.Second}
+		tr.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return dialer.DialContext(ctx, "unix", socket)
+		}
+		return tr
 	}
-	return githubAPITransport{direct: direct, api: api}
+	return githubTransport{direct: direct, api: tunnel(apiSocket), avatar: tunnel(avatarSocket)}
 }
 
-func (t githubAPITransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	host := strings.ToLower(req.URL.Host)
-	if req.URL.Scheme != "https" || (host != "api.github.com" && host != "api.github.com:443") {
+func (t githubTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if strings.EqualFold(req.URL.Hostname(), "avatars.githubusercontent.com") && req.Header.Get("Authorization") != "" {
+		req = req.Clone(req.Context())
+		req.Header.Del("Authorization")
+	}
+	var tunnel http.RoundTripper
+	switch strings.ToLower(req.URL.Host) {
+	case "api.github.com", "api.github.com:443":
+		tunnel = t.api
+	case "avatars.githubusercontent.com", "avatars.githubusercontent.com:443":
+		tunnel = t.avatar
+	}
+	if req.URL.Scheme != "https" || tunnel == nil {
 		return t.direct.RoundTrip(req)
 	}
-	resp, err := t.api.RoundTrip(req)
+	resp, err := tunnel.RoundTrip(req)
 	// Both dial errors and mid-response read errors can expose the socket
 	// path in public SVG error cards.
 	if err != nil {

@@ -21,8 +21,9 @@ func main() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
-	if socket := os.Getenv("GITHUB_API_SOCKET"); socket != "" {
-		http.DefaultTransport = service.NewGitHubAPITransport(socket)
+	apiSocket, avatarSocket := os.Getenv("GITHUB_API_SOCKET"), os.Getenv("GITHUB_AVATAR_SOCKET")
+	if apiSocket != "" || avatarSocket != "" {
+		http.DefaultTransport = service.NewGitHubTransport(apiSocket, avatarSocket)
 	}
 
 	r := gin.New()

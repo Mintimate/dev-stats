@@ -3,6 +3,7 @@ services:
   app:
     environment:
       GITHUB_API_SOCKET: /app/egress/api.sock
+      GITHUB_AVATAR_SOCKET: /app/egress/avatar.sock
     volumes:
       - dev-stats-egress:/app/egress:ro
   github:
@@ -18,6 +19,7 @@ services:
     pids_limit: 32
     environment:
       GITHUB_API_SOCKET: /app/egress/api.sock
+      GITHUB_AVATAR_SOCKET: /app/egress/avatar.sock
       GITHUB_CONNECT_PROXY: ${GITHUB_CONNECT_PROXY:?Set the HTTP proxy address without credentials}
     volumes:
       - dev-stats-egress:/app/egress

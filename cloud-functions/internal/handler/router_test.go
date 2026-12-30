@@ -68,8 +68,63 @@ func TestAvatarResponseUsesDetectedRasterType(t *testing.T) {
 				if w.Header().Get("Location") != fallback || strings.Contains(w.Body.String(), tc.body) {
 					t.Fatal("unexpected upstream data was served instead of using the avatar fallback")
 				}
+				if w.Header().Get("Cache-Control") != "no-store" {
+					t.Fatal("avatar fallback must not be cached")
+				}
 			} else if w.Header().Get("Content-Type") != "image/png" || w.Header().Get("X-Content-Type-Options") != "nosniff" {
 				t.Fatalf("unexpected avatar headers: %v", w.Header())
+			} else if !strings.Contains(w.Header().Get("Cache-Control"), "s-maxage=604800") {
+				t.Fatal("successful avatars should still be cacheable")
+			}
+		})
+	}
+}
+
+type avatarTransportFunc func(*http.Request) (*http.Response, error)
+
+func (f avatarTransportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestGitHubAvatarMetadataFallback(t *testing.T) {
+	const fallback = "https://github.com/sxzz.png"
+	const proxied = "https://avatars.githubusercontent.com/sxzz"
+	t.Setenv("GITHUB_TOKEN", "test")
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	for _, tc := range []struct {
+		name, socket, imageURL string
+		failImage              bool
+	}{
+		{"direct", "", fallback, false},
+		{"tunnel", "avatar.sock", proxied, false},
+		{"browser fallback", "avatar.sock", proxied, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GITHUB_AVATAR_SOCKET", tc.socket)
+			var calls int
+			http.DefaultTransport = avatarTransportFunc(func(req *http.Request) (*http.Response, error) {
+				calls++
+				if calls == 1 && req.URL.String() == "https://api.github.com/users/sxzz" {
+					return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody}, nil
+				}
+				if calls != 2 || req.URL.String() != tc.imageURL || req.Header.Get("Authorization") != "" {
+					t.Fatalf("unexpected avatar request to %s or credentials forwarded", req.URL)
+				}
+				if tc.failImage {
+					return &http.Response{StatusCode: http.StatusBadGateway, Body: http.NoBody}, nil
+				}
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("\x89PNG\r\n\x1a\n"))}, nil
+			})
+			w := httptest.NewRecorder()
+			Handler(w, httptest.NewRequest(http.MethodGet, "/api/avatar?platform=github&username=sxzz", nil))
+			if calls != 2 {
+				t.Fatalf("got %d upstream calls, want 2", calls)
+			}
+			if tc.failImage {
+				if w.Code != http.StatusFound || w.Header().Get("Location") != fallback || w.Header().Get("Cache-Control") != "no-store" {
+					t.Fatalf("unexpected browser redirect: %d %v", w.Code, w.Header())
+				}
+			} else if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/png" {
+				t.Fatalf("unexpected avatar response: %d %v", w.Code, w.Header())
 			}
 		})
 	}

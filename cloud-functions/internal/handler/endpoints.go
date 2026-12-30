@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -351,7 +352,7 @@ func isAvatarSource(target *url.URL, platform string) bool {
 	}
 	host := strings.ToLower(target.Host)
 	if platform == "github" {
-		return host == "github.com" || host == "avatars.githubusercontent.com"
+		return host == "github.com" || host == "avatars.githubusercontent.com" || host == "avatars.githubusercontent.com:443"
 	}
 	return host == "cnb.cool"
 }
@@ -400,6 +401,10 @@ func handleAvatarProxy(w http.ResponseWriter, r *http.Request) {
 
 		if err == nil && apiAvatarURL != "" {
 			avatarURL = apiAvatarURL
+		} else if os.Getenv("GITHUB_AVATAR_SOCKET") != "" {
+			// Keep the server-side fallback on the avatar tunnel if the API
+			// times out. No size parameter, so the original image is retained.
+			avatarURL = "https://avatars.githubusercontent.com/" + url.PathEscape(username)
 		} else {
 			avatarURL = fallbackURL
 		}
@@ -409,7 +414,7 @@ func handleAvatarProxy(w http.ResponseWriter, r *http.Request) {
 
 	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, avatarURL, nil)
 	if err != nil || !isAvatarSource(req.URL, platform) {
-		http.Redirect(w, r, fallbackURL, http.StatusFound)
+		redirectAvatar(w, r, fallbackURL)
 		return
 	}
 	req.Header.Set("User-Agent", "EdgeOne-Stats-Agent/1.0")
@@ -427,17 +432,22 @@ func handleAvatarProxy(w http.ResponseWriter, r *http.Request) {
 	resp, err := client.Do(req)
 	if err != nil {
 		// If back-to-source fails or times out, redirect the client to the direct avatar URL as fallback
-		http.Redirect(w, r, fallbackURL, http.StatusFound)
+		redirectAvatar(w, r, fallbackURL)
 		return
 	}
 	defer resp.Body.Close()
 	serveAvatarResponse(w, r, resp, fallbackURL)
 }
 
+func redirectAvatar(w http.ResponseWriter, r *http.Request, fallbackURL string) {
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, fallbackURL, http.StatusFound)
+}
+
 func serveAvatarResponse(w http.ResponseWriter, r *http.Request, resp *http.Response, fallbackURL string) {
 	if resp.StatusCode != http.StatusOK {
 		// Fallback to 302 redirect if the source returns a non-OK status code
-		http.Redirect(w, r, fallbackURL, http.StatusFound)
+		redirectAvatar(w, r, fallbackURL)
 		return
 	}
 
@@ -451,27 +461,27 @@ func serveAvatarResponse(w http.ResponseWriter, r *http.Request, resp *http.Resp
 
 	// Guard against absurdly large payloads
 	if expectedLen > maxAvatarSize {
-		http.Redirect(w, r, fallbackURL, http.StatusFound)
+		redirectAvatar(w, r, fallbackURL)
 		return
 	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAvatarSize+1))
 	if err != nil {
 		// Read failed (timeout, connection reset, etc.) → redirect as fallback
-		http.Redirect(w, r, fallbackURL, http.StatusFound)
+		redirectAvatar(w, r, fallbackURL)
 		return
 	}
 
 	// Reject over-sized responses that exceeded the limit reader
 	if int64(len(body)) > maxAvatarSize {
-		http.Redirect(w, r, fallbackURL, http.StatusFound)
+		redirectAvatar(w, r, fallbackURL)
 		return
 	}
 
 	// If the upstream declared a Content-Length, verify we received exactly that many bytes.
 	// A mismatch means the transfer was truncated.
 	if expectedLen > 0 && int64(len(body)) != expectedLen {
-		http.Redirect(w, r, fallbackURL, http.StatusFound)
+		redirectAvatar(w, r, fallbackURL)
 		return
 	}
 
@@ -479,7 +489,7 @@ func serveAvatarResponse(w http.ResponseWriter, r *http.Request, resp *http.Resp
 	switch contentType {
 	case "image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/x-icon":
 	default:
-		http.Redirect(w, r, fallbackURL, http.StatusFound)
+		redirectAvatar(w, r, fallbackURL)
 		return
 	}
 

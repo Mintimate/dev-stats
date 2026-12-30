@@ -29,11 +29,19 @@ iSrvd 可能直接使用 Compose 的卷名，模板显式使用 `dev-stats-data`
 
 从 Makers 切换时，在受控环境通过 Blob SDK 读取 `stats-agent-analysis-cache` 的 `analysis/` 和 `leaderboard/`。用 [SQLite 适配器](../server/blob.ts) 的 `setJSON` 写入同名存储，保留旧快照和删除标记。跳过限流、租约和临时证据。快照只用于服务端初始化，禁止放入镜像或公开目录。核对两端榜单和公开画像后切换 DNS，保留原始记录和原站以便回退。
 
-## 可选的 GitHub API 代理
+## 可选的 GitHub API 和头像代理
 
-使用 [代理覆盖文件](./compose.github.yml) 可以让 Go 卡片、星标历史和 Node Agent 通过内部 HTTP CONNECT 代理访问 `api.github.com:443`。应用保留端到端 TLS 校验。主站、头像、CNB、OIDC 和模型网关沿用直连。未配置 `GITHUB_API_SOCKET` 时，GitHub API 也沿用直连。
+使用 [代理覆盖文件](./compose.github.yml) 可通过内部 HTTP CONNECT 代理分别访问 GitHub API 和头像服务。应用保留端到端 TLS 校验。GitHub 主站、CNB、OIDC 和模型网关沿用直连。
+
+| 应用和代理共用的路径变量 | 代理需放行的唯一目标 | 用途 |
+| --- | --- | --- |
+| `GITHUB_API_SOCKET` | `api.github.com:443` | Go 卡片、星标历史、头像地址查询和 Node Agent |
+| `GITHUB_AVATAR_SOCKET` | `avatars.githubusercontent.com:443` | Go 下载公开头像，不携带 GitHub 令牌 |
+
+两个路径必须不同。只需 API 加速时，从两个服务中移除 `GITHUB_AVATAR_SOCKET`，头像恢复直连。使用基础 Compose 文件时两者均直连。
 
 1. 使用已配置的内部 Docker 网络 `github-egress`。将无凭据的代理入口设为 Compose 插值变量 `GITHUB_CONNECT_PROXY`，格式为 `http://host:port`。在宿主机项目的 `private/github-proxy.auth` 写入单行 `用户名:密码`，仅容器用户 UID 1000 可读。不要把代理密码放进镜像、源码、流水线或应用环境。
 2. 将 EdgeOne 项目生产变量单独保存为应用的运行配置。代理容器不需要业务密钥。使用 `docker compose -f compose.yml -f compose.github.yml up -d`，或在 iSrvd 将两个文件的服务、卷和网络合并为一个 Compose 配置。每个服务只接入自己的网络，套接字通过专用卷共享。代理容器没有对外监听端口。
-3. 请求一张未缓存的 GitHub 卡片，确认代理容器出现 `GitHub CONNECT established`，并复查 CNB 直连及其他业务。代理不可用时 GitHub API 请求会报错。回退时移除应用的 `GITHUB_API_SOCKET` 和套接字挂载，重建应用后再停用代理容器。保留 `dev-stats-data` 卷。
-4. CNB 标签部署更新 `app`。修改代理实现时，在 Compose 中同步更新 `github` 的已验证镜像版本并重建。
+3. 请求一张未缓存的 GitHub 卡片和 `/api/avatar?platform=github&username=sxzz`。确认代理容器首次建连时分别出现 `GitHub CONNECT established api` 和 `GitHub CONNECT established avatar`。头像接口应直接返回 200 和图片内容。下载失败时，应用会给 302 回退响应设置 `Cache-Control: no-store`，边缘缓存规则应遵循该响应头。
+4. 代理不可用时 GitHub API 请求会报错。回退时移除应用的两个套接字变量和对应挂载，重建应用后再停用代理容器。保留 `dev-stats-data` 卷。
+5. CNB 标签部署更新 `app`。修改代理实现时，在 Compose 中同步更新 `github` 的已验证镜像版本并重建。

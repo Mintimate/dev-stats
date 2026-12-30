@@ -19,18 +19,27 @@ func TestGitHubTransportRoutesEachHop(t *testing.T) {
 				resp.StatusCode = http.StatusFound
 				resp.Header = http.Header{"Location": {"https://github.com/example"}}
 			}
+			if r.URL.Path == "/photo" {
+				resp.StatusCode = http.StatusFound
+				resp.Header = http.Header{"Location": {"https://avatars.githubusercontent.com/u/123?v=4"}}
+			}
 			return resp, nil
 		})
 	}
-	client := &http.Client{Transport: githubAPITransport{direct: reply("direct"), api: reply("socket")}}
+	client := &http.Client{Transport: githubTransport{direct: reply("direct"), api: reply("api"), avatar: reply("avatar")}}
 	for url, want := range map[string]string{
-		"https://api.github.com/graphql":         "socket",
-		"https://API.GITHUB.COM:443/redirect":    "socket,direct",
-		"http://api.github.com:443/":             "direct",
-		"https://api.github.com:8443/":           "direct",
-		"https://api.github.com.example.org/":    "direct",
-		"https://avatars.githubusercontent.com/": "direct",
-		"https://api.cnb.cool/":                  "direct",
+		"https://api.github.com/graphql":                     "api",
+		"https://API.GITHUB.COM:443/redirect":                "api,direct",
+		"https://api.github.com/photo":                       "api,avatar",
+		"http://api.github.com:443/":                         "direct",
+		"https://api.github.com:8443/":                       "direct",
+		"https://api.github.com.example.org/":                "direct",
+		"https://avatars.githubusercontent.com/":             "avatar",
+		"https://AVATARS.GITHUBUSERCONTENT.COM:443/redirect": "avatar,direct",
+		"https://avatars.githubusercontent.com:8443/":        "direct",
+		"http://avatars.githubusercontent.com/":              "direct",
+		"https://avatars.githubusercontent.com.example.org/": "direct",
+		"https://api.cnb.cool/":                              "direct",
 	} {
 		hops = nil
 		resp, err := client.Get(url)
@@ -44,9 +53,39 @@ func TestGitHubTransportRoutesEachHop(t *testing.T) {
 	}
 }
 
+func TestGitHubAvatarTransportIsOptionalAndAnonymous(t *testing.T) {
+	for _, socket := range []string{"", "avatar.sock"} {
+		tr := NewGitHubTransport("api.sock", socket).(githubTransport)
+		if (tr.avatar != nil) != (socket != "") || tr.api == nil || tr.avatar == tr.api {
+			t.Fatal("expected independent API and avatar transports")
+		}
+		handle := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			if r.Header.Get("Authorization") != "" {
+				t.Fatal("unexpected credentials on GitHub avatar request")
+			}
+			return &http.Response{Body: http.NoBody}, nil
+		})
+		if socket == "" {
+			tr.direct = handle
+		} else {
+			tr.avatar = handle
+		}
+		req, _ := http.NewRequest(http.MethodGet, "https://avatars.githubusercontent.com/u/123?v=4", nil)
+		req.Header.Set("Authorization", "Bearer test")
+		resp, err := tr.RoundTrip(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if req.Header.Get("Authorization") != "Bearer test" {
+			t.Fatal("original request was modified")
+		}
+	}
+}
+
 func TestGitHubSocketErrorsStayPrivate(t *testing.T) {
 	socket := t.TempDir() + "/missing.sock"
-	transport := NewGitHubAPITransport(socket).(githubAPITransport)
+	transport := NewGitHubTransport(socket, "").(githubTransport)
 	req, _ := http.NewRequest(http.MethodGet, "https://api.github.com/", nil)
 	if _, err := transport.RoundTrip(req); err == nil || strings.Contains(err.Error(), "missing.sock") {
 		t.Fatalf("unexpected connection error: %v", err)
