@@ -11,6 +11,9 @@ dist/
 dist-runtime/
 *.sqlite
 *.sqlite-*
+deploy/private/
+runtime.env
+github-proxy.auth
 
 # test
 tests

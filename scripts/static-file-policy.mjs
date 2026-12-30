@@ -23,6 +23,6 @@ export function isPrivatePath(pathname) {
     const name = segment.toLowerCase();
     if (name.startsWith('.') && !(index === 0 && name === '.well-known')) return true;
     return /^(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|edgeone\.json|tsconfig(?:\.[\w-]+)?\.json|vite\.config\.[\w]+|middleware\.[\w]+|agents\.md)$/.test(name)
-      || /\.(?:pem|key|p12|pfx|map|sqlite(?:-wal|-shm)?)$/.test(name);
+      || /\.(?:pem|key|p12|pfx|map|auth|sock|env|sqlite(?:-wal|-shm)?)$/.test(name);
   });
 }

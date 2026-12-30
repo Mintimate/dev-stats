@@ -36,10 +36,11 @@ ENV NODE_ENV=production PORT=8080 APP_VERSION=$VERSION
 COPY --from=api /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=api /target/api bin/api
 COPY --from=build /app/dist-runtime/server.cjs server.cjs
+COPY --from=build /app/server/github-tunnel.mjs /app/server/healthcheck.mjs ./
 COPY --from=build /app/dist/ dist/
-RUN install -d -m 0700 -o node -g node /app/data
+RUN install -d -m 0700 -o node -g node /app/data /app/egress
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/healthz').then(async r=>{if(!r.ok||(await r.json()).status!=='ok')process.exit(1)})"]
+  CMD ["node", "healthcheck.mjs"]
 CMD ["node", "server.cjs"]

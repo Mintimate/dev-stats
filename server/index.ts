@@ -14,7 +14,9 @@ import { onRequest as profile } from '../agents/profile';
 import { onRequest as stop } from '../agents/stop';
 import { isPrivatePath } from '../scripts/static-file-policy.mjs';
 import { getStore } from './blob';
+import { configureGitHubTransport } from './github-transport';
 
+configureGitHubTransport(process.env.GITHUB_API_SOCKET);
 setTracingDisabled(true);
 process.env.OPENAI_AGENTS_DONT_LOG_MODEL_DATA = '1';
 process.env.OPENAI_AGENTS_DONT_LOG_TOOL_DATA = '1';

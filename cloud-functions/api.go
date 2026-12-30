@@ -3,9 +3,11 @@ package main
 import (
 	"log"
 	"net"
+	"net/http"
 	"os"
 
 	"dev-stats/cloud-functions/internal/handler"
+	"dev-stats/cloud-functions/internal/service"
 	"github.com/gin-gonic/gin"
 )
 
@@ -17,6 +19,10 @@ func main() {
 
 	if os.Getenv("NODE_ENV") == "production" {
 		gin.SetMode(gin.ReleaseMode)
+	}
+
+	if socket := os.Getenv("GITHUB_API_SOCKET"); socket != "" {
+		http.DefaultTransport = service.NewGitHubAPITransport(socket)
 	}
 
 	r := gin.New()

@@ -16,6 +16,7 @@
 **/.env*
 **/*.env
 **/*.key
+**/*.auth
 **/*.pem
 **/*.sqlite*
 **/.git

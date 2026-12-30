@@ -26,6 +26,7 @@ test('middleware covers static assets and rejects sensitive paths before forward
     '/u/github/.env',
     '/server/index.ts', '/deploy/compose.yml', '/dist-runtime/server.cjs', '/Dockerfile',
     '/data/dev-stats.sqlite', '/assets/dev-stats.sqlite-wal', '/backup.sqlite-shm', '/bin/api',
+    '/private/github-proxy.auth', '/runtime.env', '/egress/api.sock',
   ]) {
     for (const method of ['GET', 'HEAD', 'POST']) {
       const result = invoke(pathname, method);

@@ -8,7 +8,7 @@
     "build": "npm run sync:agent-skill && node scripts/check-public-assets.mjs --source-only && vite build && npm run check:public-assets",
     "build:server": "esbuild server/index.ts --bundle --platform=node --target=node24 --alias:@edgeone/pages-blob=./server/blob.ts --outfile=dist-runtime/server.cjs",
     "build:container": "npm run build && npm run build:server && go -C cloud-functions build -o ../dist-runtime/api .",
-    "test:container": "node --test test/blob.test.mjs test/server.test.mjs",
+    "test:container": "node --test test/blob.test.mjs test/server.test.mjs test/github-*.test.mjs",
     "check:public-assets": "node scripts/check-public-assets.mjs",
     "check:deployment": "node scripts/check-public-assets.mjs --edgeone && node scripts/verify-edge-runtime.mjs",
     "preview": "vite preview",
@@ -27,6 +27,7 @@
     "qrcode": "^1.5.4",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
+    "undici": "^7.30.5",
     "vite": "^7.3.8",
     "zod": "^4.6.7"
   },

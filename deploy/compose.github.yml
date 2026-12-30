@@ -1,0 +1,31 @@
+# Optional overlay for an authenticated HTTP CONNECT proxy on an isolated bridge.
+services:
+  app:
+    environment:
+      GITHUB_API_SOCKET: /app/egress/api.sock
+    volumes:
+      - dev-stats-egress:/app/egress:ro
+  github:
+    image: docker.cnb.cool/mintimate/code-nest/dev-stats:${DEV_STATS_VERSION:?Set DEV_STATS_VERSION}
+    container_name: dev-stats-github
+    command: ["node", "github-tunnel.mjs"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 32
+    environment:
+      GITHUB_API_SOCKET: /app/egress/api.sock
+      GITHUB_CONNECT_PROXY: ${GITHUB_CONNECT_PROXY:?Set the HTTP proxy address without credentials}
+    volumes:
+      - dev-stats-egress:/app/egress
+      - ./private/github-proxy.auth:/run/github-proxy.auth:ro
+    networks: [github-egress]
+volumes:
+  dev-stats-egress:
+    name: dev-stats-egress
+networks:
+  github-egress:
+    external: true
