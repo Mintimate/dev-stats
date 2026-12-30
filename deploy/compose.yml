@@ -14,10 +14,11 @@ services:
     environment:
       TRUST_PROXY: "1"
     volumes:
-      - data:/app/data
+      - dev-stats-data:/app/data
     networks: [nexus-net]
 volumes:
-  data:
+  dev-stats-data:
+    name: dev-stats-data
 networks:
   nexus-net:
     external: true

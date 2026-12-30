@@ -25,4 +25,6 @@ docker run --rm --read-only --cap-drop ALL --env-file .env \
 
 单实例使用命名卷持久化 `/app/data/dev-stats.sqlite`，目录需允许容器用户 UID 1000 写入。会话取消状态保存在当前进程中。不要并行启动多个应用副本或在重新部署时删除数据卷。备份时使用 SQLite 在线备份或停止服务后备份整个卷。
 
+iSrvd 可能直接使用 Compose 的卷名，模板显式使用 `dev-stats-data` 防止与其他服务共用。已有该卷时可以将其声明为 `external: true`。若通过附加 ZIP 上传独立的 `runtime.env`，请将 `env_file` 改为 `[runtime.env]`，限制文件为仅管理员可读。上传的数据库也可能仅管理员可读，首装时先将其导入专用卷，避免容器直接依赖该文件。
+
 从 Makers 切换时，在受控环境通过 Blob SDK 读取 `stats-agent-analysis-cache` 的 `analysis/` 和 `leaderboard/`。用 [SQLite 适配器](../server/blob.ts) 的 `setJSON` 写入同名存储，保留旧快照和删除标记。跳过限流、租约和临时证据。快照只用于服务端初始化，禁止放入镜像或公开目录。核对两端榜单和公开画像后切换 DNS，保留原始记录和原站以便回退。
